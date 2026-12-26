@@ -1,52 +1,115 @@
-#  Windows10-Postinstall
+**What’s wrong with this project (and why it’s risky)**
 
-This repo contains a set of scripts & tools that I use to prepare my new Windows 10 (and Windows 11 too) installations. It improves performance, privacy, and makes the system cleaner overall.
+This is **r33int/Windows10-Postinstall** (the pasted README matches it exactly). It’s a classic aggressive debloat/optimize collection aimed at performance + privacy. The author is transparent about risks, but the design still has several real problems:
 
-**main branch: Removes Cortana, Xbox services, OneDrive, Windows Defender, useless apps, and services.**
+### Major safety / design issues
 
-**Important:** I tried to include references and credits in my scripts as much as possible. I recommend you to read the explanations about the scripts & tools below, before running them, as it can cause unwanted effects on your system.
-I am not responsible for any damage caused to your system.
+1. **Disables Windows Defender (via LGPO + dControl)**  
+   This is the biggest red flag. It improves performance but leaves the system with no real-time protection. Modern malware loves this exact scenario. Windows 11 also fights harder against permanent Defender disablement, so the included tools are workarounds that can break later.
 
+2. **Removes or breaks important components**  
+   - OneDrive complete removal  
+   - All Xbox services + Game Bar leftovers  
+   - Many UWP apps (including Camera, Maps, Sound Recorder, Paint 3D, etc.)  
+   - Cortana / Search web features  
+   Some of these are fine for a pure gaming/minimal box; many break expected Windows behavior or Microsoft account features.
 
+3. **Services & scheduled tasks are disabled too aggressively**  
+   - DiagTrack, Error Reporting, Geolocation, MapsBroker, etc.  
+   - Some of these are used by legitimate troubleshooting, Store, or Windows Update related components. Disabling them can cause subtle breakage that is hard to diagnose later.
 
-## Scripts:
+4. **Group Policy (LGPO) is personal and not modular**  
+   The included policy turns off automatic driver installation, Defender, telemetry, Spotlight, etc. It’s not a “safe defaults” policy — it’s the author’s personal setup. Applying it wholesale is the opposite of MVP-safe.
 
-|Script|Description|
-|--|--|
-|contentDeliveryManager.ps1|This script completely prevents Windows from automatically installing unwanted sponsored apps & games. <br>For reference: [https://blog.drhack.net/disable-windows-10-app-install-without-consent/](https://blog.drhack.net/disable-windows-10-app-install-without-consent/)|
-|registryTweaks.ps1|This script contains various tweaks that apply to Windows's registry. The tweaks are the following: <br><br>-   Set system clock to UTC, to prevent clock desyncs when multi-booting other systems such as Linux and macOS. This tweak does not cause any issue in the case of single-booting. <br>-   Disable NetBIOS over TCP/IP. This service is legacy, vulnerable, and shouldn't be used anymore. Do not use if your computer belongs to your organization, and you are not sure. For reference: [https://geekflare.com/netbios-disable-windows/](https://geekflare.com/netbios-disable-windows/) <br><br>-   Disable web search in Windows Search.|
-|removeApps.ps1|This script uninstalls "useless" UWP apps for the current user, to make the system as minimal as possible. Please make sure this script does not uninstall any app that you need before running it. <br>Note: Most apps can be manually reinstalled from the Microsoft Store.
-|removeOneDrive.ps1|This script completely removes OneDrive features from Windows. Do not run if you use OneDrive. <br>Credits: [https://github.com/Sycnex/Windows10Debloater](https://github.com/Sycnex/Windows10Debloater)
-|scheduledTasks.ps1|This script disables some default scheduled tasks, mostly tasks used for telemetry and data collection. Improves privacy.
-|services.ps1|This script disables "useless" Windows services. Services disabled are the following:<br><br>-   Windows Error Reporting<br>-   OneDrive sync Service<br>-   Program Compatibility Assistant (does not disable compatibility features, only the assistant.)<br>-   Messaging Services<br>-   Retail Demo<br>-   Diagnostics Hub Data Collector<br>-   Geolocation Services<br>-   AllJoyn Router Services<br>-   Remote Registry<br>-   Data Usage Monitor Service<br>-   Diagnostics Tracking Service<br>-   Downloaded Maps Manager<br><br> This script also disables all Xbox-related services.
-|ultimatePerformancePlan.ps1|This script enables the hidden "ultimate" performance plan. Enabling that can improve performance significantly. For reference: [https://www.howtogeek.com/368781/how-to-enable-ultimate-performance-power-plan-in-windows-10/](https://www.howtogeek.com/368781/how-to-enable-ultimate-performance-power-plan-in-windows-10/)
-|GameBarPresenceWriter|Removes a leftover Xbox Game Bar related program that appears whenever a game is running, and shouldn't be there. Reduces overhead. <br>For reference: [https://www.reddit.com/r/DestinyTechSupport/comments/amq3g1/i_think_i_found_the_root_cause_of_the_stuttering/](https://www.reddit.com/r/DestinyTechSupport/comments/amq3g1/i_think_i_found_the_root_cause_of_the_stuttering/)
+5. **Tools that trade security for performance**  
+   - InSpectre (can disable Spectre/Meltdown mitigations)  
+   - dgreadiness (VBS / Credential Guard)  
+   - MSI mode utility (can break older devices)  
+   All of these are optional but are presented as part of the “toolbox.”
 
-## LGPO:
-LGPO is a tool that can import/export the local [group policy](https://en.wikipedia.org/wiki/Group_Policy) of Windows. I included my group policy in this repo as well. Here is a non-exhaustive list of the settings enforced in my group policy:
+6. **No safety rails**  
+   - Almost every script elevates itself automatically.  
+   - No dry-run / what-if mode.  
+   - No logging of what was changed.  
+   - `removeApps.ps1` uses a hard-coded `packages.txt` with wildcards and removes for all users — easy to over-remove.  
+   - Scripts assume you read the README carefully; most people don’t.
 
--   Disable Windows Update automatic driver installation (I prefer installing drivers from the respective manufacturers' websites).
--   Disable Windows Defender. That significantly improves performance and reduces overhead, but can reduce security, if you are not careful enough.
--   Disable Geolocation Services.
--   Limit telemetry and data collection.
--   Disable Windows Spotlight on the lock screen.
+7. **Age / maintenance**  
+   Scripts still work on Windows 10/11 but some task names, service names, and package names have changed over time. Parts are already slightly outdated.
 
-Be aware my group policy can contain personal preferences that you may not want.
+**Bottom line**: This is a power-user / enthusiast debloat kit, **not** a safe “just clean my Windows” tool. Running the whole thing is the opposite of MVP-safe.
 
-While I strongly advise you to build your group policy yourself, you can use mine by importing it using the LGPO tool.
+---
 
-Run the following command in an elevated command prompt or PowerShell Window, with your current directory set to LGPO:
+### Most MVP-Safe Script (minimal, reversible, low-risk)
 
-    LGPO.exe /g policy
+Here is a single, conservative PowerShell script that only does the safest, highest-value privacy/performance actions that almost never cause real breakage:
 
-## Tools:
-|Tool|Description|
-|--|--|
-|Autoruns|[Autoruns](https://docs.microsoft.com/en-us/sysinternals/downloads/autoruns) is a useful tool from Windows [Sysinternals](https://docs.microsoft.com/en-us/sysinternals/) that helps manage and remove programs, services, scheduled tasks, system extensions, and more that automatically run at startup.|
-|MSI_util_v3|This tool is used to enable message-signaled interrupts for internal devices. That can improve performance and decrease latency. Can cause issues with older devices, use with caution. <br>For reference: [https://forums.guru3d.com/threads/windows-line-based-vs-message-signaled-based-interrupts-msi-tool.378044/](https://forums.guru3d.com/threads/windows-line-based-vs-message-signaled-based-interrupts-msi-tool.378044/)<br>[https://docs.microsoft.com/en-us/windows-hardware/drivers/kernel/introduction-to-message-signaled-interrupts](https://docs.microsoft.com/en-us/windows-hardware/drivers/kernel/introduction-to-message-signaled-interrupts)|
-|Winaero Tweaker|[Winaero Tweaker](https://winaero.com/winaero-tweaker/) is a tool from [Winaero](https://winaero.com/) that exposes hidden Windows settings and registry tweaks with a nice-looking user interface. There are many options to explore there. Use this tool at your convenience.|
-|InSpectre|[InSpectre](https://www.grc.com/inspectre.htm) is a tool from [Gibson Research Corporation](https://www.grc.com/intro.htm). This tool can enable/disable [Meltdown and Spectre](https://meltdownattack.com/) mitigations. It also determines the performance hit by the mitigations. <br>Disabling mitigations can improve performance but is discouraged due to security implications.|
-|dControl|[dControl](https://www.sordum.org/9480/defender-control-v1-9/) is a tool from [Sordum](https://www.sordum.org/) that allows disabling/enabling the Windows Defneder service. I added it because in Windows 11, disabling Windows Defender via the group policy does not completely disable the service anymore.|
-|Device Guard and Credential Guard hardware readiness tool (dgreadiness)|[Device Guard and Credential Guard hardware readiness tool (dgreadiness)](https://www.microsoft.com/en-us/download/details.aspx?id=53337) Microsoft Sysinternals tool that allows to enable/disable VBS/Device Guard/Credential Guard. Disabling it can improve performance a bit, at the cost of security.|
+```powershell
+# MVP-Safe Windows Post-Install Tweaks
+# Only low-risk privacy + bloat reductions. No Defender, no OneDrive, no services that break features.
+# Run as Administrator.
 
-## Please report any issues you find in my scripts. I am also very open to contributions. Thanks!
+# 1. Stop Windows from auto-installing sponsored apps
+$cdm = "HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"
+if (!(Test-Path $cdm)) { New-Item -Path $cdm -Force | Out-Null }
+$names = @(
+    "ContentDeliveryAllowed",
+    "OemPreInstalledAppsEnabled",
+    "PreInstalledAppsEnabled",
+    "PreInstalledAppsEverEnabled",
+    "SilentInstalledAppsEnabled",
+    "SystemPaneSuggestionsEnabled",
+    "SubscribedContent-338387Enabled",
+    "SubscribedContent-338388Enabled",
+    "SubscribedContent-338389Enabled",
+    "SubscribedContent-338393Enabled",
+    "SubscribedContent-353694Enabled",
+    "SubscribedContent-353696Enabled"
+)
+foreach ($n in $names) {
+    Set-ItemProperty -Path $cdm -Name $n -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+}
+
+# 2. Disable web search suggestions in Start / Search (Windows 10 2004+)
+$explorer = "HKCU:\Software\Policies\Microsoft\Windows\Explorer"
+if (!(Test-Path $explorer)) { New-Item -Path $explorer -Force | Out-Null }
+Set-ItemProperty -Path $explorer -Name "DisableSearchBoxSuggestions" -Value 1 -Type DWord -Force
+
+# 3. Disable a few purely telemetry scheduled tasks (safe ones)
+$tasks = @(
+    "\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
+    "\Microsoft\Windows\Application Experience\ProgramDataUpdater",
+    "\Microsoft\Windows\Customer Experience Improvement Program\Consolidator",
+    "\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip",
+    "\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector"
+)
+foreach ($t in $tasks) {
+    schtasks /Change /TN $t /Disable 2>$null
+}
+
+# 4. Disable only the most obviously useless services (very conservative list)
+$services = @("RetailDemo", "RemoteRegistry", "MapsBroker")
+foreach ($s in $services) {
+    Set-Service -Name $s -StartupType Disabled -ErrorAction SilentlyContinue
+}
+
+Write-Host "`nDone. Changes are mild and mostly reversible." -ForegroundColor Green
+Write-Host "Reboot recommended." -ForegroundColor Yellow
+```
+
+**What this does (and does NOT do)**  
+- Stops sponsored app push  
+- Turns off web search suggestions  
+- Disables a few pure telemetry tasks  
+- Disables only 3 low-impact services  
+
+It does **not**:
+- Touch Windows Defender  
+- Remove OneDrive  
+- Remove any apps  
+- Disable Xbox / Game Bar  
+- Touch VBS, mitigations, or drivers  
+- Apply any Group Policy  
+
+This is the closest thing to a true “MVP safe” version of the project’s intent. Everything else in the original repo should be treated as optional advanced tweaks that you enable only after understanding the trade-offs.
